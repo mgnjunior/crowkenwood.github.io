@@ -171,6 +171,27 @@
       max-width: 1000px;
     }
 
+    .bg-slider {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  transition: background-image 1.5s ease-in-out;
+}
+
+/* overlay escuro opcional (deixa mais bonito) */
+.bg-slider::after {
+  content: "";
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  background: rgba(10, 14, 42, 0.6);
+}
+
     .card {
       max-width: 520px;
       flex: 1;
@@ -323,6 +344,8 @@
 </head>
 <body>
 
+  <div class="bg-slider"></div>
+
   <div class="overlay"></div>
 
   <div class="layout-wrapper">
@@ -331,7 +354,7 @@
     <p class="subtitle">Cole o link de qualquer produto e gere seu link com rastreio de afiliado.</p>
 
     <label for="inputUrl">Link do produto</label>
-    <input type="url" id="inputUrl" placeholder="https://doctormouse.com.br/... ou amazon.com.br/..." />
+    <input type="url" id="inputUrl" placeholder="https://doctormouse.com.br/... ou amazon.com.br/... ou mercadolivre.com.br/..." />
 
     <button class="btn-primary" id="btnGerar" onclick="gerar()">Gerar link de afiliado</button>
 
@@ -345,7 +368,7 @@
       <p id="msgErro"></p>
     </div>
 
-    <p class="rodape">Suporta links da doctormouse.com.br e amazon.com.br e mercadolivre.com</p>
+    <p class="rodape">Suporta links da doctormouse.com.br, amazon.com.br e mercadolivre.com.br</p>
   </div>
 
     <!-- PROFILE CARD -->
@@ -376,26 +399,40 @@
   </div>
 
   <script>
-    const CODIGO_DM   = 'd3ed6459-f52f-4bb3-8a0a-2697d39b8a15';
-    const AMAZON_TAG  = 'CrowKenwood-20';
+    const CODIGO_DM  = 'd3ed6459-f52f-4bb3-8a0a-2697d39b8a15';
+    const AMAZON_TAG = 'CrowKenwood-20';
+    const ML_TOOL    = '26829307';
+    const ML_WORD    = 'kenwoodbill';
 
-    /* detecta loja e ajusta badge + cor do botão */
+    function detectarLoja(hostname) {
+      if (hostname.includes('amazon.com') || hostname.includes('amzn')) return 'amazon';
+      if (hostname.includes('doctormouse.com.br'))                       return 'drmouse';
+      if (hostname.includes('mercadolivre.com') || hostname.includes('mercadolibre.com') || hostname.includes('mlcdn.com') || hostname.includes('mercadoshops.com.br')) return 'ml';
+      return null;
+    }
+
+    /* detecta loja enquanto digita e muda cor/texto do botão */
     document.getElementById('inputUrl').addEventListener('input', function () {
-      const val = this.value.trim();
       const btn = document.getElementById('btnGerar');
       try {
-        const h = new URL(val).hostname;
-        if (h.includes('amazon.com') || h.includes('amzn')) {
+        const loja = detectarLoja(new URL(this.value.trim()).hostname);
+        if (loja === 'amazon') {
           btn.style.background = '#f79023';
           btn.textContent = '🛒 Gerar link Amazon';
-        } else if (h.includes('doctormouse.com.br')) {
-          btn.style.background = '#2e52e8';
-          btn.textContent = 'Gerar link de afiliado';
+        } else if (loja === 'ml') {
+          btn.style.background = '#ffe600';
+          btn.style.color = '#333';
+          btn.textContent = '🛍️ Gerar link Mercado Livre';
         } else {
           btn.style.background = '#2e52e8';
+          btn.style.color = '#fff';
           btn.textContent = 'Gerar link de afiliado';
         }
-      } catch { btn.style.background = '#2e52e8'; btn.textContent = 'Gerar link de afiliado'; }
+      } catch {
+        btn.style.background = '#2e52e8';
+        btn.style.color = '#fff';
+        btn.textContent = 'Gerar link de afiliado';
+      }
     });
 
     function gerar() {
@@ -412,50 +449,88 @@
       try { url = new URL(input); }
       catch { mostrarErro('Link inválido. Verifique se começa com https://'); return; }
 
-      const host = url.hostname;
+      const loja = detectarLoja(url.hostname);
 
       /* ===== AMAZON ===== */
-      if (host.includes('amazon.com') || host.includes('amzn')) {
+      if (loja === 'amazon') {
         url.searchParams.set('tag', AMAZON_TAG);
         url.searchParams.set('linkCode', 'll2');
-        badge.textContent = 'Amazon';
-        badge.style.background = 'rgba(247,144,35,0.25)';
-        badge.style.color = '#f79023';
-        badge.style.border = '1px solid rgba(247,144,35,0.4)';
-        badge.style.display = 'inline-block';
-        document.getElementById('linkGerado').textContent = url.toString();
-        resultado.style.display = 'block';
+        setBadge(badge, 'Amazon', 'rgba(247,144,35,0.25)', '#f79023', 'rgba(247,144,35,0.4)');
+        mostrarLink(url.toString());
+        return;
+      }
+
+      /* ===== MERCADO LIVRE ===== */
+      if (loja === 'ml') {
+        url.searchParams.set('matt_tool', ML_TOOL);
+        url.searchParams.set('matt_word', ML_WORD);
+        setBadge(badge, 'Mercado Livre', 'rgba(255,230,0,0.18)', '#d4b800', 'rgba(255,230,0,0.4)');
+        mostrarLink(url.toString());
         return;
       }
 
       /* ===== DOCTOR MOUSE ===== */
-      if (!host.includes('doctormouse.com.br')) {
-        mostrarErro('Link não reconhecido. Use links da doctormouse.com.br ou da amazon.com.br');
+      if (loja === 'drmouse') {
+        url.searchParams.set('utm_campaign', CODIGO_DM);
+        url.searchParams.set('utm',          CODIGO_DM);
+        url.searchParams.set('ref',          CODIGO_DM);
+        url.searchParams.set('referral',     CODIGO_DM);
+        url.searchParams.set('utm_source',   CODIGO_DM);
+        url.searchParams.set('utm_medium',   CODIGO_DM);
+        url.searchParams.set('utm_content',  CODIGO_DM);
+        setBadge(badge, 'Doctor Mouse', 'rgba(46,82,232,0.2)', '#7b9bff', 'rgba(46,82,232,0.35)');
+        mostrarLink(url.toString());
         return;
       }
-      url.searchParams.set('utm_campaign', CODIGO_DM);
-      url.searchParams.set('utm',          CODIGO_DM);
-      url.searchParams.set('ref',          CODIGO_DM);
-      url.searchParams.set('referral',     CODIGO_DM);
-      url.searchParams.set('utm_source',   CODIGO_DM);
-      url.searchParams.set('utm_medium',   CODIGO_DM);
-      url.searchParams.set('utm_content',  CODIGO_DM);
-      badge.textContent = 'Doctor Mouse';
-      badge.style.background = 'rgba(46,82,232,0.2)';
-      badge.style.color = '#7b9bff';
-      badge.style.border = '1px solid rgba(46,82,232,0.35)';
-      badge.style.display = 'inline-block';
-      document.getElementById('linkGerado').textContent = url.toString();
-      resultado.style.display = 'block';
+
+      mostrarErro('Link não reconhecido. Use links da doctormouse.com.br, amazon.com.br ou mercadolivre.com.br');
+    }
+
+    function setBadge(el, texto, bg, cor, borda) {
+      el.textContent = texto;
+      el.style.background = bg;
+      el.style.color = cor;
+      el.style.border = '1px solid ' + borda;
+      el.style.display = 'inline-block';
+    }
+
+    function mostrarLink(link) {
+      document.getElementById('linkGerado').textContent = link;
+      document.getElementById('resultado').style.display = 'block';
     }
 
     function copiar() {
       const link = document.getElementById('linkGerado').textContent;
-      navigator.clipboard.writeText(link).then(() => {
-        const btn = document.getElementById('btnCopiar');
+      const btn  = document.getElementById('btnCopiar');
+
+      /* Tenta clipboard moderno (HTTPS/localhost) */
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(link).then(() => {
+          btn.textContent = 'Copiado!';
+          setTimeout(() => btn.textContent = 'Copiar link', 2000);
+        }).catch(() => fallbackCopiar(link, btn));
+      } else {
+        fallbackCopiar(link, btn);
+      }
+    }
+
+    function fallbackCopiar(link, btn) {
+      const el = document.createElement('textarea');
+      el.value = link;
+      el.style.position = 'fixed';
+      el.style.opacity  = '0';
+      document.body.appendChild(el);
+      el.focus();
+      el.select();
+      try {
+        document.execCommand('copy');
         btn.textContent = 'Copiado!';
         setTimeout(() => btn.textContent = 'Copiar link', 2000);
-      });
+      } catch {
+        btn.textContent = 'Erro ao copiar';
+        setTimeout(() => btn.textContent = 'Copiar link', 2000);
+      }
+      document.body.removeChild(el);
     }
 
     function mostrarErro(msg) {
@@ -468,5 +543,24 @@
     });
   </script>
   
+  <script>
+const imagens = [
+  "https://http2.mlstatic.com/D_NQ_NP_880958-MLA85125228867_052025-F.jpg",
+  "https://scontent.fmii3-1.fna.fbcdn.net/v/t39.30808-6/634843995_952164813910046_8912945745994519214_n.jpg?_nc_cat=100&ccb=1-7&_nc_sid=2a1932&_nc_ohc=0Cg-_rvg23EQ7kNvwEJMXsc&_nc_oc=AdogOokHEordC7DRQdX9bsuCVY_iJDDePwSGMBVQtiVdQGdl-nLYYuO3_E87EwIfuCVxg6elUcT7pa65miS9lqAK&_nc_zt=23&_nc_ht=scontent.fmii3-1.fna&_nc_gid=DF9NTmA3qrEJHilTfM05Iw&_nc_ss=7a3a8&oh=00_Af0ubuSrsV0fS6w3e6syJ0mKVMwbf6yx46HVnuGbr6AJHg&oe=69E04880",
+  "https://m.media-amazon.com/images/G/32/social_share/amazon_logo._CB633267191_.png"
+];
+
+let index = 0;
+const bg = document.querySelector(".bg-slider");
+
+function trocarImagem() {
+  bg.style.backgroundImage = `url(${imagens[index]})`;
+  index = (index + 1) % imagens.length;
+}
+
+trocarImagem();
+setInterval(trocarImagem, 5000);
+</script>
+
 </body>
 </html>
